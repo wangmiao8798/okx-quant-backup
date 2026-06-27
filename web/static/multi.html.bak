@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OKX Quant - Multi</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f1117;--bg2:#1a1d2e;--text:#e8eaed;--text2:#9aa0b5;--accent:#4f8cff;--accent2:#3a7bd5;--green:#34d399;--red:#f87171;--card:#1e2235;--border:#2a2e45;--radius:8px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+input{background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:6px;width:100%;font-size:14px}
+input:focus{outline:none;border-color:var(--accent)}
+button{cursor:pointer;border:none;border-radius:6px;padding:10px 20px;font-size:14px;font-weight:500;color:#fff;transition:all .2s}
+.btn-primary{background:var(--accent)}.btn-primary:hover{background:var(--accent2)}
+.btn-sm{padding:6px 12px;font-size:12px}.btn-danger{background:var(--red)}.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}
+.auth-box{max-width:400px;margin:60px auto;background:var(--card);padding:32px;border-radius:12px;border:1px solid var(--border)}
+.auth-box h1{font-size:24px;margin-bottom:8px;text-align:center}
+.auth-box p{color:var(--text2);text-align:center;margin-bottom:24px}
+.auth-box .form-group{margin-bottom:14px}
+.auth-box .form-group label{display:block;margin-bottom:4px;color:var(--text2);font-size:13px}
+.auth-box .switch{text-align:center;margin-top:14px;font-size:13px;color:var(--text2)}
+.auth-box .switch a{color:var(--accent);cursor:pointer}
+.dashboard{display:none}
+.header{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.header h2{font-size:18px}.header .user-info{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--text2)}
+.content{padding:24px;max-width:1200px;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.stat-card .lbl{font-size:12px;color:var(--text2)}.stat-card .val{font-size:20px;font-weight:700;margin-top:4px}
+.strat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.strat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.strat-card .hdr{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border)}
+.strat-card .hdr h3{font-size:14px}.strat-card .body{padding:12px 16px}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge.running{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3)}
+.badge.stopped{background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.row{display:flex;justify-content:space-between;padding:4px 0;font-size:12px;border-bottom:1px solid var(--border)}
+.row:last-child{border:none}.row .l{color:var(--text2)}.row .v{font-weight:500}
+.toast{position:fixed;top:16px;right:16px;padding:10px 18px;border-radius:6px;z-index:9999;display:none;font-size:14px}
+.toast.ok{background:var(--green);color:#fff}.toast.err{background:var(--red);color:#fff}
+.keys-section,.create-section{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.keys-section h3,.create-section h3{font-size:15px;margin-bottom:12px}
+</style>
+</head>
+<body>
+<div id="toast" class="toast"></div>
+<div id="auth-page" class="auth-box" style="display:block">
+  <h1>OKX Quant</h1>
+  <p id="auth-title">登录到量化系统</p>
+  <div id="login-form">
+    <div class="form-group"><label>用户名</label><input type="text" id="login-user" placeholder="输入用户名"></div>
+    <div class="form-group"><label>密码</label><input type="password" id="login-pass" placeholder="输入密码" onkeydown="if(event.key==="Enter")doLogin()"></div>
+    <button class="btn-primary" onclick="doLogin()" style="width:100%;margin-top:8px">登 录</button>
+    <div class="switch">没有账号？<a onclick="showRegister()">注册新账号</a></div>
+  </div>
+  <div id="register-form" style="display:none">
+    <div class="form-group"><label>用户名</label><input type="text" id="reg-user" placeholder="至少2个字符"></div>
+    <div class="form-group"><label>密码</label><input type="password" id="reg-pass" placeholder="至少4个字符"></div>
+    <div class="form-group"><label>邮箱（可选）</label><input type="email" id="reg-email" placeholder="you@example.com"></div>
+    <button class="btn-primary" onclick="doRegister()" style="width:100%;margin-top:8px">注 册</button>
+    <div class="switch">已有账号？<a onclick="showLogin()">去登录</a></div>
+  </div>
+</div>
+<div id="dashboard" class="dashboard">
+  <div class="header">
+    <h2>OKX Quant Dashboard</h2>
+    <div class="user-info"><span id="user-name">-</span><button class="btn-outline btn-sm" onclick="logout()">退出</button></div>
+  </div>
+  <div class="content">
+    <div class="stats">
+      <div class="stat-card"><div class="lbl">我的策略</div><div class="val" id="stat-count">0</div></div>
+      <div class="stat-card"><div class="lbl">运行中</div><div class="val" id="stat-running">0</div></div>
+    </div>
+    <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+      <button class="btn-sm btn-primary" onclick="loadStrategies()">刷新</button>
+      <button class="btn-sm btn-outline" onclick="showCreate()">新建策略</button>
+      <button class="btn-sm btn-outline" onclick="showKeys()">API密钥</button>
+    </div>
+    <div id="create-section" class="create-section" style="display:none">
+      <h3>新建策略</h3>
+      <div class="form-group"><label>名称</label><input id="cs-name" placeholder="我的CRV策略"></div>
+      <div class="form-group"><label>币种</label><input id="cs-symbol" value="CRV-USDT-SWAP"></div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px">
+        <div class="form-group"><label>杠杆</label><input id="cs-lev" type="number" value="3"></div>
+        <div class="form-group"><label>仓位(USDT)</label><input id="cs-pos" type="number" value="5"></div>
+        <div class="form-group"><label>最大层数</label><input id="cs-layers" type="number" value="6"></div>
+      </div>
+      <button class="btn-sm btn-primary" onclick="createStrategy()">创建</button>
+    </div>
+    <div id="keys-section" class="keys-section" style="display:none">
+      <h3>API密钥管理</h3>
+      <div class="form-group"><label>API Key</label><input id="k-api"></div>
+      <div class="form-group"><label>Secret</label><input id="k-secret" type="password"></div>
+      <div class="form-group"><label>Passphrase</label><input id="k-pass" type="password"></div>
+      <button class="btn-sm btn-primary" onclick="saveKey()">保存</button>
+    </div>
+    <div id="strat-grid" class="strat-grid"></div>
+  </div>
+</div>
+<script>
+var TOKEN = window.location.hash.replace("#","") || "";
+var REF = null;
+function toast(msg, ok){var t=document.getElementById("toast");t.textContent=msg;t.className="toast "+(ok?"ok":"err");t.style.display="block";setTimeout(function(){t.style.display="none"},3000)}
+function api(path, opts){opts=opts||{};var h={"Content-Type":"application/json"};if(TOKEN)h["Authorization"]="Bearer "+TOKEN;var url="/api"+path+(TOKEN?(path.indexOf("?")>0?"&":"?")+"token="+encodeURIComponent(TOKEN):"");return fetch(url,{method:opts.method||"GET",headers:h,body:opts.body||null}).then(function(r){if(r.status==401){logout();return null};return r.json()}).catch(function(){return null})}
+function showRegister(){document.getElementById("login-form").style.display="none";document.getElementById("register-form").style.display="block";document.getElementById("auth-title").textContent="注册新账号"}
+function showLogin(){document.getElementById("register-form").style.display="none";document.getElementById("login-form").style.display="block";document.getElementById("auth-title").textContent="登录到量化系统"}
+function doLogin(){var u=document.getElementById("login-user").value;var p=document.getElementById("login-pass").value;if(!u||!p){toast("请填写完整",false);return}
+api("/auth/login",{method:"POST",body:JSON.stringify({username:u,password:p})}).then(function(r){if(r&&r.code===0){TOKEN=r.token;document.getElementById("auth-page").style.display="none";document.getElementById("dashboard").style.display="block";loadAll();if(REF)clearInterval(REF);REF=setInterval(loadStrategies,10000)}else{toast(r?r.msg:"登录失败",false)}})}
+function doRegister(){var u=document.getElementById("reg-user").value;var p=document.getElementById("reg-pass").value;var e=document.getElementById("reg-email").value;if(!u||u.length<2){toast("用户名至少2个字符",false);return}if(!p||p.length<4){toast("密码至少4个字符",false);return}
+api("/auth/register",{method:"POST",body:JSON.stringify({username:u,password:p,email:e})}).then(function(r){if(r&&r.code===0){toast("注册成功！请登录",true);showLogin()}else{toast(r?r.msg:"注册失败",false)}})}
+function logout(){TOKEN="";document.getElementById("dashboard").style.display="none";document.getElementById("auth-page").style.display="block";if(REF)clearInterval(REF)}
+function loadAll(){loadStrategies()}
+function loadStrategies(){api("/user/strategies").then(function(r){if(!r)return;var grid=document.getElementById("strat-grid");var strats=r.strategies||[];document.getElementById("stat-count").textContent=strats.length;document.getElementById("stat-running").textContent=strats.filter(function(s){return s.status==="running"}).length;if(strats.length===0){grid.innerHTML="<div style='padding:40px;text-align:center;color:var(--text2)'>暂无策略<br><br><button class='btn-sm btn-primary' onclick='showCreate()'>新建策略</button></div>";return}
+var html="";for(var i=0;i<strats.length;i++){var s=strats[i];html+="<div class=strat-card><div class=hdr><h3>"+(s.name||s.symbol)+"</h3><span class='badge "+(s.status==="running"?"running":"stopped")+"'>"+s.status+"</span></div><div class=body><div class=row><span class=l>币种</span><span class=v>"+s.symbol+"</span></div><div class=row><span class=l>杠杆</span><span class=v>"+s.leverage+"x</span></div><div class=row><span class=l>仓位</span><span class=v>$"+s.base_position_usdt+"</span></div><div class=row><span class=l>最大层数</span><span class=v>"+s.max_add_layers+"</span></div></div></div>"}
+grid.innerHTML=html})}
+function showKeys(){var ks=document.getElementById("keys-section");ks.style.display=ks.style.display==="none"?"block":"none";if(ks.style.display==="block")loadKeys()}
+function loadKeys(){api("/user/keys").then(function(r){if(r&&r.keys){var txt=r.keys.map(function(k){return k.alias||"Key #"+k.id}).join(", ");document.getElementById("k-api").placeholder=r.keys.length?"已有密钥: "+txt:"输入API Key"}})}
+function saveKey(){var api=document.getElementById("k-api").value;var sec=document.getElementById("k-secret").value;var pass=document.getElementById("k-pass").value;if(!api||!sec||!pass){toast("请填写完整",false);return}
+api("/user/keys",{method:"POST",body:JSON.stringify({api_key:api,api_secret:sec,passphrase:pass})}).then(function(r){if(r&&r.code===0){toast("密钥已保存",true);document.getElementById("keys-section").style.display="none"}else{toast(r?r.msg:"保存失败",false)}})}
+function showCreate(){var cs=document.getElementById("create-section");cs.style.display=cs.style.display==="none"?"block":"none"}
+function createStrategy(){var name=document.getElementById("cs-name").value||"My Strategy";var sym=document.getElementById("cs-symbol").value;var lev=parseInt(document.getElementById("cs-lev").value)||3;var pos=parseFloat(document.getElementById("cs-pos").value)||5;var layers=parseInt(document.getElementById("cs-layers").value)||6
+api("/user/strategies",{method:"POST",body:JSON.stringify({name:name,symbol:sym,api_key_id:1,leverage:lev,base_position_usdt:pos,max_add_layers:layers})}).then(function(r){if(r&&r.code===0){toast("策略已创建",true);document.getElementById("create-section").style.display="none";loadStrategies()}else{toast(r?r.msg:"创建失败",false)}})}
+</script>
+</body>
+</html>

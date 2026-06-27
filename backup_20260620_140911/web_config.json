@@ -1,0 +1,13 @@
+{
+  "auth": {
+    "username": "admin",
+    "password_hash": "c817a7cad6e7642e120328606dde99fcbd9d25b18b44ab55aca9a0b35e43aadd:b882c5406afc70b30195c8d699ce28a2748ee2048b4c53c95a2948e770fea25f",
+    "session_token": "3498df45894e1b2759a22f22aec3b4922c270c1fab5046a18181ecbb4c91a046"
+  },
+  "server": {
+    "host": "0.0.0.0",
+    "port": 8080
+  },
+  "web_log": "logs/web.log",
+  "api_password": "q98056q"
+}

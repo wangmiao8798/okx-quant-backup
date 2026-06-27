@@ -1,0 +1,30 @@
+﻿# ---- OKX 量化交易系统 .gitignore ----
+
+# 运行时数据（密钥文件、PID）
+/data/*
+!/data/.gitkeep
+
+# 日志
+/logs/*
+!/logs/.gitkeep
+
+# Python 缓存
+__pycache__/
+*.pyc
+*.pyo
+*.egg-info/
+.eggs/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+
+# 虚拟环境
+venv/
+.venv/
+.env/

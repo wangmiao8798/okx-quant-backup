@@ -1,0 +1,19 @@
+#!/bin/bash
+# 告警通知
+
+# 告警: 引擎重启时发邮件
+NOTIFY="/opt/okx_quant/venv/bin/python3 -c \"from utils.notifier import Notifier; n=Notifier(); n.send_email('OKX Quant Alert', 'Engine restarted')\""
+eval "$NOTIFY" 2>/dev/null || true
+
+# 进程守护: 引擎崩溃后自动重启
+PID_FILE="/opt/okx_quant/data/run.pid"
+LOG="/opt/okx_quant/data/monitor.log"
+ENGINE_DIR="/opt/okx_quant"
+if [ -f "$PID_FILE" ]; then
+    PID=$(cat "$PID_FILE" 2>/dev/null)
+    if [ -n "$PID" ] && kill -0 "$PID" 2>/dev/null; then
+        exit 0
+    fi
+fi
+cd "$ENGINE_DIR" && nohup venv/bin/python3 main.py > data/engine.out 2>&1 &
+echo "[$(date)] 引擎已重启 PID=$!" >> "$LOG"

@@ -1,0 +1,98 @@
+exchange:
+  okx:
+exit    flag: '1'
+    key_file: data/keys.enc
+    proxy: ''
+futures:
+  add_cooldown: 120
+  add_multiplier: 1.3
+  add_step: 0.02
+  auto_compound_ratio: 0.5
+  base_position_usdt: 50
+  final_tp_ratio: 0.05
+  first_tp_ratio: 0.02
+  leverage: 3
+  margin_mode: cross
+  max_add_layers: 5
+  symbol: BTC-USDT-SWAP
+  trailing_tp_retreat: 0.015
+global:
+  demo: false
+  enable_futures: true
+  enable_spot: true
+  kline_interval: 5m
+  kline_limit: 200
+  tick_interval: 3
+logging:
+  backup_count: 7
+  console: true
+  file: logs/trading.log
+  level: INFO
+  max_size_mb: 50
+moca:
+  adaptation_range:
+    add_layers:
+    - 0.5
+    - 1.5
+    grid_density:
+    - 0.5
+    - 2.0
+    leverage:
+    - 0.3
+    - 2.0
+    tp_ratio:
+    - 0.5
+    - 2.0
+  atr_period: 14
+  bb_period: 20
+  bb_std: 2.0
+  enabled: true
+  thresholds:
+    extreme_volatility: 0.08
+    high_volatility: 0.03
+    trend_strength: 25
+    volume_spike: 3.0
+    wick_ratio: 2.5
+network:
+  order_retry:
+    max_retries: 3
+    retry_delay: 1
+  reconnect:
+    exponential_backoff: true
+    max_retries: 10
+    retry_interval: 5
+  websocket:
+    enabled: true
+    ping_interval: 20
+recorder:
+  auto_export_days: 7
+  export_dir: data/exports
+  pnl_file: data/pnl_records.csv
+risk:
+  black_swan:
+    auto_restart: false
+    consecutive_drop: 3
+    cooldown_seconds: 600
+    enabled: true
+    price_jump_threshold: 0.05
+  liquidation:
+    emergency_margin_rate: 0.2
+    enabled: true
+    leverage_step: 1
+    reduce_position_ratio: 0.25
+    safety_margin_rate: 0.5
+spot:
+  first_layer_ratio: 0.1
+  grid_step: 0.02
+  invest_usdt: 100
+  layer_multiplier: 1.2
+  max_layers: 10
+  min_order_interval: 60
+  symbol: BTC-USDT
+  take_profit_ratio: 0.015
+  tp_sell_ratios:
+  - 0.3
+  - 0.3
+  - 0.2
+  - 0.1
+  - 0.1

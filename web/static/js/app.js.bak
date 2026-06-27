@@ -1,0 +1,409 @@
+const API = "/api";
+const AUTO_TOKEN = "b571d12cd2975c750f73136e6c76d9dba42ede253f19e774156079bc01d6b878";
+let TOKEN = localStorage.getItem("token") || AUTO_TOKEN;
+if (!localStorage.getItem("token") && AUTO_TOKEN) {
+    localStorage.setItem("token", AUTO_TOKEN);
+}
+
+function apiUrl(path) {
+    let url = API + path;
+    if (TOKEN) url += (path.includes("?") ? "&" : "?") + "token=" + encodeURIComponent(TOKEN);
+    return url;
+}
+
+async function api(path, opts = {}) {
+    const headers = { "Content-Type": "application/json", ...opts.headers };
+    if (TOKEN) headers["Authorization"] = "Bearer " + TOKEN;
+    const res = await fetch(apiUrl(path), { ...opts, headers });
+    if (res.status === 401) { logout(); return null; }
+    return res.json();
+}
+
+function logout() { TOKEN = ""; localStorage.removeItem("token"); showLogin(); }
+
+async function loadTrades() {
+    try {
+        const res = await api("/analytics/trades?limit=20");
+        if (!res || res.code !== 0) return;
+        const tbody = document.getElementById("trade-body");
+        if (!res.trades || res.trades.length === 0) {
+            tbody.innerHTML = "<tr><td colspan=\"5\" style=\"padding:20px;text-align:center;color:var(--text2)\"暂无交易</td></tr>";
+            return;
+        }
+        tbody.innerHTML = res.trades.map(t => {
+            const ts = new Date(t.ts).toLocaleString("zh-CN", {hour:"2-digit",minute:"2-digit",second:"2-digit"});
+            const side = t.side === "buy" ? "<span style=\"color:#10b981;font-weight:600\">买入</span>" : "<span style=\"color:#ef4444;font-weight:600\">卖出</span>";
+            const pnlColor = t.pnl >= 0 ? "#10b981" : "#ef4444";
+            const pnlStr = t.pnl >= 0 ? "+" + t.pnl.toFixed(2) : t.pnl.toFixed(2);
+            return "<tr style=\"border-top:1px solid var(--border)\"><td style=\"padding:8px 12px\">" + ts + "</td><td style=\"padding:8px 12px\">" + side + "</td><td style=\"padding:8px 12px;text-align:right\">" + t.price.toFixed(1) + "</td><td style=\"padding:8px 12px;text-align:right\">" + t.quantity.toFixed(6) + "</td><td style=\"padding:8px 12px;text-align:right;color:" + pnlColor + ";font-weight:600\">" + pnlStr + "</td></tr>";
+        }).join("");
+    } catch(e) {}
+}
+
+function showToast(msg, isError = false) {
+    const t = document.getElementById("toast");
+    t.textContent = msg; t.className = "toast show" + (isError ? " error" : "");
+    setTimeout(() => t.classList.remove("show"), 3000);
+}
+
+// ======== 页面切换 ========
+function showPage(id) {
+    document.querySelectorAll(".page").forEach(p => p.classList.remove("active"));
+    document.querySelectorAll(".nav-item").forEach(n => n.classList.remove("active"));
+    const page = document.getElementById("page-" + id);
+    if (page) page.classList.add("active");
+    const nav = document.querySelector(`.nav-item[data-page="${id}"]`);
+    if (nav) nav.classList.add("active");
+}
+
+function showLogin() {
+    document.getElementById("app").style.display = "none";
+    document.getElementById("login-page").style.display = "flex";
+}
+function showApp() {
+    document.getElementById("login-page").style.display = "none";
+    document.getElementById("app").style.display = "flex";
+    loadDashboard();
+}
+
+// ======== 登录 ========
+async function doLogin() {
+    const username = document.getElementById("login-user").value;
+    const password = document.getElementById("login-pass").value;
+    if (!username || !password) { showToast("请输入用户名和密码", true); return; }
+    const res = await api("/auth/login", {
+        method: "POST",
+        body: JSON.stringify({ username, password })
+    });
+    if (res && res.code === 0) {
+        TOKEN = res.token;
+        localStorage.setItem("token", TOKEN);
+        showApp();
+        showToast("登录成功");
+    } else {
+        showToast(res?.msg || "登录失败", true);
+    }
+}
+
+// ======== 仪表盘 ========
+async function loadDashboard() {
+    const s = await api("/status");
+    if (!s) return;
+    loadTrades();
+    loadEquityChart();
+    document.getElementById("stat-running").innerHTML = s.running ?
+        '<span class="badge badge-running">运行中</span>' :
+        '<span class="badge badge-stopped">已停止</span>';
+    document.getElementById("stat-pid").textContent = s.pid || "-";
+    if (s.uptime > 0) {
+        const h = Math.floor(s.uptime / 3600);
+        const m = Math.floor((s.uptime % 3600) / 60);
+        document.getElementById("stat-uptime").textContent = `${h}h ${m}m`;
+    } else {
+        document.getElementById("stat-uptime").textContent = "-";
+    }
+    document.getElementById("stat-mode").innerHTML = s.mode === "demo" ?
+        '<span class="badge badge-live">实盘模式</span>' :
+        '<span class="badge badge-live">实盘模式</span>';
+    document.getElementById("stat-balance").textContent = (s.balance || 0).toFixed(2);
+    document.getElementById("stat-trades").textContent = s.pnl?.total_trades || 0;
+    document.getElementById("stat-pnl").textContent = (s.pnl?.total_pnl || 0).toFixed(2);
+    document.getElementById("stat-pnl").className = "value " + ((s.pnl?.total_pnl || 0) >= 0 ? "green" : "red");
+    document.getElementById("stat-winrate").textContent = (s.pnl?.win_rate || 0) + "%";
+}
+
+// ======== API密钥 ========
+async function loadKeys() {
+    const res = await api("/config/api-keys");
+    if (res && res.code === 0) {
+        document.getElementById("key-status").textContent = res.has_keys ? "✅ 密钥已配置" : "⚠️ 未配置密钥";
+        document.getElementById("key-status").style.color = res.has_keys ? "var(--accent2)" : "var(--warn)";
+    }
+}
+async function saveKeys() {
+    const data = {
+        api_key: document.getElementById("key-api-key").value.trim(),
+        api_secret: document.getElementById("key-api-secret").value.trim(),
+        passphrase: document.getElementById("key-passphrase").value.trim(),
+        password: document.getElementById("key-enc-pw").value
+    };
+    if (!data.api_key || !data.api_secret || !data.passphrase) {
+        showToast("请填写完整的API密钥信息", true); return;
+    }
+    if (!data.password) { showToast("请设置加密口令", true); return; }
+    const c = document.getElementById("key-enc-pw2").value;
+    if (data.password !== c) { showToast("两次口令不一致", true); return; }
+    const res = await api("/config/api-keys", { method: "POST", body: JSON.stringify(data) });
+    if (res?.code === 0) {
+        showToast("密钥已加密保存");
+        document.querySelectorAll("#key-form input").forEach(i => i.value = "");
+        loadKeys();
+    } else {
+        showToast(res?.msg || "保存失败", true);
+    }
+}
+async function testConnection() {
+    const data = {
+        api_key: document.getElementById("key-api-key").value.trim(),
+        api_secret: document.getElementById("key-api-secret").value.trim(),
+        passphrase: document.getElementById("key-passphrase").value.trim()
+    };
+    if (!data.api_key) { showToast("请先输入API Key", true); return; }
+    const btn = document.getElementById("btn-test-conn");
+    btn.textContent = "测试中..."; btn.disabled = true;
+    const res = await api("/config/test-connection", { method: "POST", body: JSON.stringify(data) });
+    btn.textContent = "测试连接"; btn.disabled = false;
+    showToast(res?.msg || "测试完成", res?.code !== 0);
+}
+
+// ======== 模式切换 ========
+async function loadMode() {
+    const res = await api("/config/mode");
+    if (res && res.code === 0) {
+        document.getElementById("current-mode").textContent = res.mode === "demo" ? "实盘模式" : "实盘模式";
+        document.querySelectorAll('input[name="mode"]').forEach(r => {
+            r.checked = r.value === res.mode;
+        });
+    }
+}
+async function switchMode() {
+    const mode = document.querySelector('input[name="mode"]:checked')?.value;
+    if (!mode) return;
+    if (!confirm(`确定切换到${mode === 'demo' ? '演示' : '实盘'}模式？`)) return;
+    const res = await api("/config/mode", { method: "POST", body: JSON.stringify({ mode }) });
+    if (res?.code === 0) { showToast(res.msg); loadMode(); loadDashboard(); }
+    else showToast(res?.msg || "切换失败", true);
+}
+
+// ======== 策略配置 ========
+async function loadSpotConfig() {
+    const res = await api("/config/spot");
+    if (res && res.code === 0) fillForm("spot-form", res.config);
+}
+async function saveSpotConfig() {
+    const config = collectForm("spot-form");
+    const res = await api("/config/spot", { method: "POST", body: JSON.stringify({ config }) });
+    if (res?.code === 0) showToast("现货配置已保存");
+    else showToast(res?.msg || "保存失败", true);
+}
+
+async function loadFuturesConfig() {
+    const res = await api("/config/futures");
+    if (res && res.code === 0) fillForm("futures-form", res.config);
+}
+async function saveFuturesConfig() {
+    const config = collectForm("futures-form");
+    const res = await api("/config/futures", { method: "POST", body: JSON.stringify({ config }) });
+    if (res?.code === 0) showToast("合约配置已保存");
+    else showToast(res?.msg || "保存失败", true);
+}
+
+async function loadRiskConfig() {
+    const res = await api("/config/risk");
+    if (res && res.code === 0) {
+        const c = res.config || {};
+        fillForm("risk-form", c.black_swan || {});
+        fillForm("risk-form", c.liquidation || {});
+        fillForm("risk-form", c._global || {});
+    }
+}
+async function saveRiskConfig() {
+    const config = {
+        black_swan: collectForm("risk-form", "black_swan"),
+        liquidation: collectForm("risk-form", "liquidation"),
+        _global: collectForm("risk-form", "_global")
+    };
+    const res = await api("/config/risk", { method: "POST", body: JSON.stringify({ config }) });
+    if (res?.code === 0) showToast("风控配置已保存");
+    else showToast(res?.msg || "保存失败", true);
+}
+
+// ======== 进程控制 ========
+async function doProcess(action) {
+    if (action === "clear-logs") {
+        if (!confirm("确定清空所有日志？")) return;
+    }
+    const map = { stop: "停止", restart: "重启", "clear-logs": "清空日志", reload: "重载配置" };
+    if (action === "restart" && !confirm("确定重启程序？")) return;
+    const btn = document.querySelector(`[onclick="doProcess('${action}')"]`);
+    if (btn) { btn.textContent = "执行中..."; btn.disabled = true; }
+    const res = await api(`/process/${action}`, { method: "POST" });
+    if (btn) { btn.textContent = map[action] || action; btn.disabled = false; }
+    showToast(res?.msg || "操作完成", res?.code !== 0);
+    if (action !== "clear-logs") setTimeout(loadDashboard, 2000);
+}
+
+// ======== 日志 ========
+let logTimer = null;
+async function loadLogs() {
+    const lines = parseInt(document.getElementById("log-lines").value) || 200;
+    const level = document.getElementById("log-level").value;
+    const res = await api(`/logs?lines=${lines}&level=${level}`);
+    if (!res || res.code !== 0) return;
+    const container = document.getElementById("log-container");
+    container.innerHTML = res.lines.map(l =>
+        `<div class="log-line log-${l.match(/\[(\w+)\]/)?.[1] || 'INFO'}">${escapeHtml(l)}</div>`
+    ).join("");
+    container.scrollTop = container.scrollHeight;
+}
+function toggleAutoRefresh() {
+    if (logTimer) { clearInterval(logTimer); logTimer = null; document.getElementById("btn-auto-log").textContent = "自动刷新"; }
+    else { logTimer = setInterval(loadLogs, 3000); document.getElementById("btn-auto-log").textContent = "停止刷新"; }
+}
+function escapeHtml(s) {
+    const d = document.createElement("div");
+    d.textContent = s;
+    return d.innerHTML;
+}
+
+// ======== 系统监控 ========
+async function loadMonitor() {
+    const res = await api("/monitor");
+    if (!res || res.code !== 0) return;
+    setMeter("meter-cpu", res.cpu || 0);
+    setMeter("meter-mem", res.memory?.percent || 0);
+    setMeter("meter-disk", res.disk?.percent || 0);
+    document.getElementById("mon-cpu").textContent = (res.cpu || 0).toFixed(1) + "%";
+    document.getElementById("mon-mem").textContent = (res.memory?.percent || 0).toFixed(1) + "%";
+    document.getElementById("mon-disk").textContent = (res.disk?.percent || 0).toFixed(1) + "%";
+    if (res.memory) {
+        document.getElementById("mon-mem-detail").textContent =
+            formatBytes(res.memory.used) + " / " + formatBytes(res.memory.total);
+    }
+    if (res.disk) {
+        document.getElementById("mon-disk-detail").textContent =
+            formatBytes(res.disk.used) + " / " + formatBytes(res.disk.total);
+    }
+}
+function setMeter(id, pct) {
+    const bar = document.getElementById(id);
+    if (!bar) return;
+    bar.style.width = Math.min(pct, 100) + "%";
+    bar.className = "meter-fill " + (pct > 80 ? "red" : pct > 60 ? "yellow" : "green");
+}
+function formatBytes(b) {
+    if (b >= 1e12) return (b / 1e12).toFixed(1) + "TB";
+    if (b >= 1e9) return (b / 1e9).toFixed(1) + "GB";
+    if (b >= 1e6) return (b / 1e6).toFixed(1) + "MB";
+    return (b / 1e3).toFixed(1) + "KB";
+}
+
+// ======== 工具函数 ========
+function fillForm(formId, data) {
+    const form = document.getElementById(formId);
+    if (!form || !data) return;
+    form.querySelectorAll("[name]").forEach(el => {
+        const name = el.name;
+        let val = data;
+        for (const key of name.split(".")) { if (val) val = val[key]; else break; }
+        if (val !== undefined && val !== null) {
+            if (el.type === "checkbox") el.checked = Boolean(val);
+            else el.value = val;
+        }
+    });
+}
+function collectForm(formId) {
+    const form = document.getElementById(formId);
+    if (!form) return {};
+    const data = {};
+    form.querySelectorAll("[name]").forEach(el => {
+        const name = el.name;
+        const val = el.type === "checkbox" ? el.checked : el.value;
+        // support dot notation: "black_swan.enabled"
+        if (name.includes(".")) {
+            const parts = name.split(".");
+            let obj = data;
+            for (let i = 0; i < parts.length - 1; i++) {
+                if (!obj[parts[i]]) obj[parts[i]] = {};
+                obj = obj[parts[i]];
+            }
+            obj[parts[parts.length - 1]] = val;
+        } else {
+            data[name] = val;
+        }
+    });
+    return data;
+}
+
+// ======== 初始化 ========
+async function loadEquityChart() {
+    const canvas = document.getElementById("equity-chart");
+    if (!canvas) return;
+    const res = await api("/analytics/equity");
+    if (!res || res.code !== 0 || !res.curve || res.curve.length < 5) return;
+    const pts = res.curve;
+    const w = canvas.width = canvas.offsetWidth * 2;
+    const h = canvas.height = 200 * 2;
+    const ctx = canvas.getContext("2d");
+    ctx.scale(1, 1);
+
+    const values = pts.map(p => p.equity);
+    const min = Math.min(...values);
+    const max = Math.max(...values);
+    const range = Math.max(max - min, 1);
+    const pad = 20;
+    const pw = w - pad * 2;
+    const ph = h - pad * 2;
+
+    const xs = values.map((_, i) => pad + (i / (values.length - 1)) * pw);
+    const ys = values.map(v => pad + ph - ((v - min) / range) * ph);
+
+    ctx.clearRect(0, 0, w, h);
+    
+    // Fill area
+    ctx.beginPath();
+    ctx.moveTo(xs[0], h);
+    xs.forEach((x, i) => ctx.lineTo(x, ys[i]));
+    ctx.lineTo(xs[xs.length - 1], h);
+    ctx.closePath();
+    ctx.fillStyle = "rgba(59,130,246,0.15)";
+    ctx.fill();
+
+    // Line
+    ctx.beginPath();
+    ctx.moveTo(xs[0], ys[0]);
+    xs.forEach((x, i) => ctx.lineTo(x, ys[i]));
+    ctx.strokeStyle = "#3b82f6";
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Labels
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "11px sans-serif";
+    ctx.fillText("$" + min.toFixed(1), pad, h - 4);
+    ctx.textAlign = "right";
+    ctx.fillText("$" + max.toFixed(1), w - pad, h - 4);
+    
+    // Start/end values
+    ctx.fillStyle = "#e2e8f0";
+    ctx.font = "bold 13px sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("$" + values[0].toFixed(2), xs[0], ys[0] - 8);
+    ctx.textAlign = "right";
+    ctx.fillText("$" + values[values.length - 1].toFixed(2), xs[xs.length - 1], ys[ys.length - 1] - 8);
+}
+
+document.addEventListener("DOMContentLoaded", () => {
+    document.getElementById("login-page").addEventListener("keydown", e => {
+        if (e.key === "Enter") doLogin();
+    });
+
+    // 检查是否已登录
+    if (TOKEN) {
+        // 尝试使用token
+        api("/status").then(s => {
+            if (s) showApp();
+            else showLogin();
+        });
+    } else {
+        showLogin();
+    }
+
+    // 启动定时刷新
+    setInterval(() => {
+        if (document.getElementById("page-dashboard")?.classList.contains("active")) { loadDashboard(); loadTrades(); loadEquityChart(); }
+    }, 5000);
+    setInterval(() => {
+        if (document.getElementById("page-monitor")?.classList.contains("active")) loadMonitor();
+    }, 3000);
+});

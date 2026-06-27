@@ -1,0 +1,436 @@
+﻿<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>OKX Quant - 量化交易系统</title>
+<link rel="manifest" href="/manifest.json">
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#0f1117;--bg2:#1a1d2e;--text:#e8eaed;--text2:#9aa0b5;--accent:#4f8cff;--accent2:#3a7bd5;--green:#34d399;--red:#f87171;--card:#1e2235;--border:#2a2e45;--radius:8px}
+body{font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+input{background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:6px;width:100%;font-size:14px}
+input:focus{outline:none;border-color:var(--accent)}
+button{cursor:pointer;border:none;border-radius:6px;padding:10px 20px;font-size:14px;font-weight:500;color:#fff;transition:all .2s}
+.btn-primary{background:var(--accent)}.btn-primary:hover{background:var(--accent2)}
+.btn-sm{padding:6px 12px;font-size:12px}.btn-danger{background:var(--red)}.btn-outline{background:transparent;border:1px solid var(--border);color:var(--text)}.btn-success{background:var(--green)}
+.auth-box{max-width:400px;margin:60px auto;background:var(--card);padding:32px;border-radius:12px;border:1px solid var(--border)}
+.auth-box h1{font-size:24px;margin-bottom:8px;text-align:center}
+.auth-box p{color:var(--text2);text-align:center;margin-bottom:24px}
+.auth-box .form-group{margin-bottom:14px}
+.auth-box .form-group label{display:block;margin-bottom:4px;color:var(--text2);font-size:13px}
+.auth-box .switch{text-align:center;margin-top:14px;font-size:13px;color:var(--text2)}
+.auth-box .switch a{color:var(--accent);cursor:pointer}
+.dashboard{display:none}
+.header{display:flex;justify-content:space-between;align-items:center;padding:16px 24px;background:var(--bg2);border-bottom:1px solid var(--border)}
+.header h2{font-size:18px}.header .user-info{display:flex;align-items:center;gap:12px;font-size:13px;color:var(--text2)}
+.content{padding:24px;max-width:1200px;margin:0 auto}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:20px}
+.stat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px}
+.stat-card .lbl{font-size:12px;color:var(--text2)}.stat-card .val{font-size:20px;font-weight:700;margin-top:4px}.stat-card .val.green{color:var(--green)}.stat-card .val.red{color:var(--red)}
+.strat-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px}
+.strat-card{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);overflow:hidden}
+.strat-card .hdr{display:flex;justify-content:space-between;align-items:center;padding:12px 16px;border-bottom:1px solid var(--border)}
+.strat-card .hdr h3{font-size:14px}.strat-card .body{padding:12px 16px}
+.badge{display:inline-block;padding:2px 8px;border-radius:4px;font-size:11px;font-weight:600}
+.badge.running{background:rgba(52,211,153,.15);color:var(--green);border:1px solid rgba(52,211,153,.3)}
+.badge.stopped{background:rgba(248,113,113,.15);color:var(--red);border:1px solid rgba(248,113,113,.3)}
+.row{display:flex;justify-content:space-between;padding:4px 0;font-size:12px;border-bottom:1px solid var(--border)}
+.row:last-child{border:none}.row .l{color:var(--text2)}.row .v{font-weight:500}
+.toast{position:fixed;top:16px;right:16px;padding:10px 18px;border-radius:6px;z-index:9999;display:none;font-size:14px}
+.toast.ok{background:var(--green);color:#fff}.toast.err{background:var(--red);color:#fff}
+.keys-section,.create-section{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.keys-section h3,.create-section h3{font-size:15px;margin-bottom:12px}
+.tabs{display:flex;gap:0;margin-bottom:16px;border-bottom:1px solid var(--border)}
+.tab{padding:10px 18px;cursor:pointer;font-size:13px;color:var(--text2);border-bottom:2px solid transparent;transition:all .2s}
+.tab.active{color:var(--accent);border-bottom-color:var(--accent)}.tab:hover{color:var(--text)}
+.engine-status{background:var(--card);border:1px solid var(--border);border-radius:var(--radius);padding:16px;margin-bottom:16px}
+.engine-status .bar{display:flex;gap:16px;flex-wrap:wrap;align-items:center}
+.engine-status .bar .dot{width:8px;height:8px;border-radius:50%;display:inline-block;margin-right:4px}
+.engine-status .bar .dot.g{background:var(--green)}.engine-status .bar .dot.r{background:var(--red)}
+</style>
+
+<div id="notif-panel" style="display:none;position:fixed;top:54px;right:80px;width:320px;max-height:400px;overflow-y:auto;background:var(--card);border:1px solid var(--border);border-radius:var(--radius);z-index:1000;box-shadow:0 4px 12px rgba(0,0,0,0.3)">
+  <div style="padding:10px 12px;border-bottom:1px solid var(--border);font-size:13px;font-weight:600;display:flex;justify-content:space-between"><span>通知</span><span style="color:var(--accent);cursor:pointer;font-size:12px" onclick="loadNotifications()">刷新</span></div>
+  <div id="notif-list"></div>
+</div>
+</head>
+<body>
+
+<div id="account-bar" style="background:#1a1a2e;padding:8px 16px;margin-bottom:12px;border-radius:6px;font-size:13px;color:#ccc;display:flex;gap:20px;align-items:center">
+  <span id="ab-status" style="color:#4CAF50">● 运行中</span>
+  <span id="ab-equity">权益: --</span>
+  <span id="ab-balance">可用: --</span>
+  <span id="ab-pos">持仓: --</span>
+  <span id="ab-pnl">盈亏: --</span>
+  <span id="ab-pid" style="color:#888;font-size:11px"></span>
+</div>
+<script>
+function loadAccount(){fetch("/api/account").then(r=>r.json()).then(d=>{if(d.code==0){let da=d.data;document.getElementById("ab-equity").textContent="权益: $"+da.balance.eq.toFixed(2);document.getElementById("ab-balance").textContent="可用: $"+da.balance.avail.toFixed(2);let p=da.positions;document.getElementById("ab-pos").textContent=p.length?"持仓: "+p.map(x=>x.side+" "+x.qty.toFixed(0)+"@"+x.entry.toFixed(4)).join(" | "):"持仓: 无";let upnl=p.reduce((s,x)=>s+x.upnl,0);document.getElementById("ab-pnl").textContent="盈亏: $"+upnl.toFixed(2);document.getElementById("ab-pnl").style.color=upnl>=0?"#4CAF50":"#f44336";document.getElementById("ab-pid").textContent="PID: "+da.pid;}}).catch(()=>{});setTimeout(loadAccount,5000)}
+loadAccount();
+</script>
+
+<div id="toast" class="toast"></div>
+
+<div id="auth-page" class="auth-box">
+  <h1>OKX Quant</h1>
+  <p id="auth-title">登录到量化系统</p>
+  <div id="login-form">
+    <div class="form-group"><label>用户名</label><input type="text" id="login-user" placeholder="输入用户名"></div>
+    <div class="form-group"><label>密码</label><input type="password" id="login-pass" placeholder="输入密码" onkeydown="if(event.key==="Enter")doLogin()"></div>
+    <button class="btn-primary" onclick="doLogin()" style="width:100%;margin-top:8px">登 录</button>
+    <div class="switch">没有账号？<a onclick="showRegister()">注册新账号</a></div>
+  </div>
+  <div id="register-form" style="display:none">
+    <div class="form-group"><label>用户名</label><input type="text" id="reg-user" placeholder="至少2个字符"></div>
+    <div class="form-group"><label>密码</label><input type="password" id="reg-pass" placeholder="至少4个字符"></div>
+    <div class="form-group"><label>邮箱（可选）</label><input type="email" id="reg-email" placeholder="you@example.com"></div>
+    <button class="btn-primary" onclick="doRegister()" style="width:100%;margin-top:8px">注 册</button>
+    <div class="switch">已有账号？<a onclick="showLogin()">去登录</a></div>
+  </div>
+</div>
+
+<div id="dashboard" class="dashboard">
+  <div class="header">
+    <h2>OKX Quant Dashboard</h2>
+    <div class="user-info">
+      <span id="user-name">-</span>
+      <span onclick="toggleNotif()" style="cursor:pointer;font-size:16px;position:relative;margin:0 8px">🔔<span id="notif-badge" style="display:none;position:absolute;top:-6px;right:-10px;background:var(--red);color:#fff;font-size:10px;padding:1px 5px;border-radius:8px;min-width:16px;text-align:center;line-height:16px"></span></span>
+      <button class="btn-outline btn-sm" onclick="logout()">退出</button>
+    </div>
+  </div>
+  <div class="content">
+    <div class="tabs">
+      <div class="tab active" onclick="switchTab(this,'monitor')">监控</div>
+      <div class="tab" onclick="switchTab(this,'strategies')">策略</div>
+      <div class="tab" onclick="switchTab(this,'settings')">设置</div>
+    </div>
+
+    <div id="tab-monitor">
+      <div id="engine-panel" class="engine-status">
+        <div style="text-align:center;padding:20px;color:var(--text2)">加载中...</div>
+      </div>
+      <div class="stats" id="monitor-stats">
+        <div class="stat-card"><div class="lbl">引擎</div><div class="val">-</div></div>
+        <div class="stat-card"><div class="lbl">PnL</div><div class="val">-</div></div>
+        <div class="stat-card"><div class="lbl">总交易</div><div class="val">-</div></div>
+        <div class="stat-card"><div class="lbl">余额</div><div class="val">-</div></div>
+      </div>
+    </div>
+
+    <div id="tab-strategies" style="display:none">
+      <div class="stats">
+        <div class="stat-card"><div class="lbl">我的策略</div><div class="val" id="stat-count">0</div></div>
+        <div class="stat-card"><div class="lbl">运行中</div><div class="val" id="stat-running">0</div></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-bottom:12px;flex-wrap:wrap">
+        <button class="btn-sm btn-primary" onclick="loadStrategies()">刷新</button>
+        <button class="btn-sm btn-outline" onclick="showCreate()">新建策略</button>
+        <button class="btn-sm btn-outline" onclick="showKeys()">API密钥</button>
+      </div>
+      <div id="create-section" class="create-section" style="display:none">
+        <h3>新建策略</h3>
+        <div class="form-group"><label>策略模板</label>
+          <select id="cs-template" onchange="applyTemplate()" style="background:var(--bg2);border:1px solid var(--border);color:var(--text);padding:10px 14px;border-radius:6px;width:100%;font-size:14px">
+            <option value="">-- 选择模板（自动填充）--</option>
+            <option value="btc">BTC (步长0.2% / 3x / 6层)</option>
+            <option value="eth">ETH (步长0.3% / 3x / 6层)</option>
+            <option value="bnb">BNB (步长0.4% / 3x / 5层)</option>
+            <option value="sol">SOL (步长0.5% / 3x / 5层)</option>
+            <option value="xrp">XRP (步长0.5% / 3x / 5层)</option>
+            <option value="crv">CRV (步长0.3% / 3x / 6层)</option>
+            <option value="fartcoin">FARTCOIN (步长0.5% / 2x / 4层)</option>
+          </select>
+        </div>
+        <div class="form-group"><label>名称</label><input id="cs-name" placeholder="我的策略"></div>
+        <div class="form-group"><label>币种</label><input id="cs-symbol" value="CRV-USDT-SWAP"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-bottom:8px">
+          <div class="form-group"><label>杠杆</label><input id="cs-lev" type="number" value="3"></div>
+          <div class="form-group"><label>仓位(USDT)</label><input id="cs-pos" type="number" value="5"></div>
+          <div class="form-group"><label>最大层数</label><input id="cs-layers" type="number" value="6"></div>
+        </div>
+        <div id="cs-advanced" style="margin-top:8px">
+          <a onclick="toggleAdv()" style="color:var(--accent);font-size:12px;cursor:pointer">展开高级参数 &#x25BC;</a>
+          <div id="cs-adv-fields" style="display:none;margin-top:8px">
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+              <div class="form-group"><label>网格步长</label><input id="cs-step" type="number" step="0.001" value="0.003"></div>
+              <div class="form-group"><label>加仓倍率</label><input id="cs-mult" type="number" step="0.01" value="1.25"></div>
+            </div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:8px">
+              <div class="form-group"><label>首层止盈</label><input id="cs-tp" type="number" step="0.001" value="0.0065"></div>
+              <div class="form-group"><label>最终止盈</label><input id="cs-ftp" type="number" step="0.001" value="0.013"></div>
+            </div>
+          </div>
+        </div>
+        <button class="btn-sm btn-primary" onclick="createStrategy()">创建</button>
+      </div>
+      <div id="keys-section" class="keys-section" style="display:none">
+        <h3>API密钥管理</h3>
+        <div class="form-group"><label>API Key</label><input id="k-api"></div>
+        <div class="form-group"><label>Secret</label><input id="k-secret" type="password"></div>
+        <div class="form-group"><label>Passphrase</label><input id="k-pass" type="password"></div>
+        <button class="btn-sm btn-primary" onclick="saveKey()">保存</button>
+      </div>
+      <div id="strat-grid" class="strat-grid"></div>
+    </div>
+
+    <div id="tab-settings" style="display:none">
+      <div style="padding:20px;text-align:center;color:var(--text2)">设置功能开发中</div>
+    </div>
+  </div>
+</div>
+
+<script>
+var TOKEN = window.location.hash.replace("#","") || "";
+var REF = null;
+
+function toast(msg, ok){var t=document.getElementById("toast");t.textContent=msg;t.className="toast "+(ok?"ok":"err");t.style.display="block";setTimeout(function(){t.style.display="none"},3000)}
+
+function api(path, opts){
+  opts=opts||{};var h={"Content-Type":"application/json"};
+  if(TOKEN)h["Authorization"]="Bearer "+TOKEN;
+  var url="/api"+path+(TOKEN?(path.indexOf("?")>0?"&":"?")+"token="+encodeURIComponent(TOKEN):"");
+  return fetch(url,{method:opts.method||"GET",headers:h,body:opts.body||null})
+    .then(function(r){if(r.status==401){logout();return null};return r.json()})
+    .catch(function(){return null})
+}
+
+function switchTab(el, name){
+  document.querySelectorAll(".tab").forEach(function(t){t.className="tab"});
+  el.className="tab active";
+  document.getElementById("tab-monitor").style.display=name==="monitor"?"block":"none";
+  document.getElementById("tab-strategies").style.display=name==="strategies"?"block":"none";
+  document.getElementById("tab-settings").style.display=name==="settings"?"block":"none";
+  if(name==="monitor")loadMonitor();
+  if(name==="strategies")loadStrategies();
+}
+
+function showRegister(){
+  document.getElementById("login-form").style.display="none";
+  document.getElementById("register-form").style.display="block";
+  document.getElementById("auth-title").textContent="注册新账号"
+}
+function showLogin(){
+  document.getElementById("register-form").style.display="none";
+  document.getElementById("login-form").style.display="block";
+  document.getElementById("auth-title").textContent="登录到量化系统"
+}
+
+function doLogin(){
+  var u=document.getElementById("login-user").value;
+  var p=document.getElementById("login-pass").value;
+  if(!u||!p){toast("请填写完整",false);return}
+  api("/auth/login",{method:"POST",body:JSON.stringify({username:u,password:p})})
+    .then(function(r){
+      if(r&&r.code===0){
+        TOKEN=r.token;
+        document.getElementById("auth-page").style.display="none";
+        document.getElementById("dashboard").style.display="block";
+        document.getElementById("user-name").textContent=u;
+        loadMonitor();
+        loadStrategies();
+        if(REF)clearInterval(REF);
+        REF=setInterval(function(){loadMonitor()},5000);
+      } else {
+        toast(r?r.msg:"登录失败",false)
+      }
+    })
+}
+
+function doRegister(){
+  var u=document.getElementById("reg-user").value;
+  var p=document.getElementById("reg-pass").value;
+  var e=document.getElementById("reg-email").value;
+  if(!u||u.length<2){toast("用户名至少2个字符",false);return}
+  if(!p||p.length<4){toast("密码至少4个字符",false);return}
+  api("/auth/register",{method:"POST",body:JSON.stringify({username:u,password:p,email:e})})
+    .then(function(r){
+      if(r&&r.code===0){toast("注册成功！请登录",true);showLogin()}
+      else{toast(r?r.msg:"注册失败",false)}
+    })
+}
+
+function logout(){
+  TOKEN="";
+  document.getElementById("dashboard").style.display="none";
+  document.getElementById("auth-page").style.display="block";
+  if(REF)clearInterval(REF)
+}
+
+function loadMonitor(){
+  api("/strategies/engine-status").then(function(r){
+    if(!r)return;
+    var pnl=r.pnl||{};
+    var p=pnl.total_realized_pnl||0;
+    var eq=pnl.initial_equity||0;
+    var s=r.strategy?(r.strategy.summary||{}):{};
+    var cp=r.current_price||0;
+    var html="<div class=bar>";
+    html+="<span>引擎: <span class='dot "+(r.running?"g":"r")+"'></span><b>"+(r.running?"运行中":"已停止")+"</b></span>";
+    html+="<span>PID: "+(r.pid||"-")+"</span>";
+    html+="<span>权益: <b>$"+eq.toFixed(2)+"</b></span>";
+    html+="<span>PnL: <b style='color:"+(p<0?"var(--red)":"var(--green)")+"'>"+(p>0?"+":"")+"$"+p.toFixed(2)+"</b></span>";
+    if(cp)html+="<span>现价: <b>"+cp.toFixed(4)+"</b></span>";
+    html+="<span>手续费: $"+(pnl.total_fees_paid||0).toFixed(4)+"</span>";
+    html+="<span>交易: "+(s.total_trades||0)+"笔</span>";
+    html+="<div style=margin-left:auto;display:flex;gap:6px>";
+    html+="<button class='btn-sm btn-primary' onclick='restartEng()'>重启</button>";
+    html+="<button class='btn-sm btn-danger' onclick='stopEng()'>停止</button>";
+    html+="<button class='btn-sm btn-outline' onclick='loadLogs()'>日志</button>";
+    html+="</div></div>";
+    html+="<div id='log-container' style='margin-top:8px;max-height:300px;overflow-y:auto;background:var(--bg);border:1px solid var(--border);border-radius:6px;padding:8px;display:none;font-family:monospace;font-size:11px;white-space:pre'></div>";
+    document.getElementById("engine-panel").innerHTML=html;
+    
+    var cards=document.querySelectorAll("#monitor-stats .stat-card .val");
+    if(cards.length>=4){
+      cards[0].innerHTML="<span class='dot "+(r.running?"g":"r")+"' style='width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;background:"+(r.running?"var(--green)":"var(--red)")+"'></span>"+(r.running?"运行中":"已停止");
+      cards[1].innerHTML="<span style='color:"+(p<0?"var(--red)":"var(--green)")+"'>"+(p>0?"+":"")+"$"+p.toFixed(2)+"</span>";
+      cards[2].textContent=s.total_trades||0;
+      cards[3].textContent="$"+eq.toFixed(2);
+    }
+  })
+}
+
+function restartEng(){
+  api("/process/restart",{method:"POST"}).then(function(r){
+    toast(r&&r.code===0?"重启命令已发送":"失败",r&&r.code===0);
+    setTimeout(loadMonitor,3000)
+  })
+}
+function stopEng(){
+  api("/process/stop",{method:"POST"}).then(function(r){
+    toast(r&&r.code===0?"停止命令已发送":"失败",r&&r.code===0);
+    setTimeout(loadMonitor,3000)
+  })
+}
+
+function loadStrategies(){
+  api("/user/strategies").then(function(r){
+    if(!r)return;
+    var grid=document.getElementById("strat-grid");
+    var strats=r.strategies||[];
+    document.getElementById("stat-count").textContent=strats.length;
+    document.getElementById("stat-running").textContent=strats.filter(function(s){return s.status==="running"}).length;
+    if(strats.length===0){
+      grid.innerHTML="<div style='padding:40px;text-align:center;color:var(--text2)'>暂无策略<br><br><button class='btn-sm btn-primary' onclick='showCreate()'>新建策略</button></div>";
+      return
+    }
+    var html="";
+    for(var i=0;i<strats.length;i++){
+      var s=strats[i];
+      var run=s.runtime||{};
+      var isRun=run.running===true;
+      html+="<div class=strat-card id='sc-"+s.id+"'><div class=hdr><h3>"+(s.name||s.symbol)+"</h3><span class='badge "+(isRun||s.status==="running"?"running":"stopped")+"'>"+(isRun?"running":s.status)+"</span><span style='font-size:11px;color:var(--text2)'>"+(run.pid?"PID:"+run.pid:"")+"</span></div><div class=body><div class=row><span class=l>币种</span><span class=v>"+s.symbol+"</span></div><div class=row><span class=l>杠杆</span><span class=v>"+s.leverage+"x</span></div><div class=row><span class=l>仓位</span><span class=v>$"+s.base_position_usdt+"</span></div><div class=row><span class=l>最大层数</span><span class=v>"+s.max_add_layers+"</span></div><div class=row style='border:none;padding-top:8px;gap:6px'>"+
+      (isRun?"<button class='btn-sm btn-danger' onclick='stopStrategy("+s.id+")'>停止</button>":"<button class='btn-sm btn-primary' onclick='startStrategy("+s.id+")'>启动</button>")+
+      "</div></div></div>"
+    }
+    grid.innerHTML=html
+  })
+}
+
+function showKeys(){
+  var ks=document.getElementById("keys-section");
+  ks.style.display=ks.style.display==="none"?"block":"none";
+  if(ks.style.display==="block")loadKeys()
+}
+function loadKeys(){
+  api("/user/keys").then(function(r){
+    if(r&&r.keys){
+      var txt=r.keys.map(function(k){return k.alias||"Key #"+k.id}).join(", ");
+      document.getElementById("k-api").placeholder=r.keys.length?"已有密钥: "+txt:"输入API Key"
+    }
+  })
+}
+function saveKey(){
+  var api=document.getElementById("k-api").value;
+  var sec=document.getElementById("k-secret").value;
+  var pass=document.getElementById("k-pass").value;
+  if(!api||!sec||!pass){toast("请填写完整",false);return}
+  api("/user/keys",{method:"POST",body:JSON.stringify({api_key:api,api_secret:sec,passphrase:pass})})
+    .then(function(r){
+      if(r&&r.code===0){toast("密钥已保存",true);document.getElementById("keys-section").style.display="none"}
+      else{toast(r?r.msg:"保存失败",false)}
+    })
+}
+function showCreate(){
+  var cs=document.getElementById("create-section");
+  cs.style.display=cs.style.display==="none"?"block":"none"
+}
+var STRAT_TEMPLATES={
+  btc:{name:"BTC网格",symbol:"BTC-USDT-SWAP",lev:3,pos:3,layers:6,step:0.002,mult:1.25,tp:0.004,ftp:0.008},
+  eth:{name:"ETH网格",symbol:"ETH-USDT-SWAP",lev:3,pos:5,layers:6,step:0.003,mult:1.25,tp:0.0065,ftp:0.013},
+  bnb:{name:"BNB网格",symbol:"BNB-USDT-SWAP",lev:3,pos:3,layers:5,step:0.004,mult:1.25,tp:0.008,ftp:0.015},
+  sol:{name:"SOL网格",symbol:"SOL-USDT-SWAP",lev:3,pos:3,layers:5,step:0.005,mult:1.25,tp:0.01,ftp:0.018},
+  xrp:{name:"XRP网格",symbol:"XRP-USDT-SWAP",lev:3,pos:3,layers:5,step:0.005,mult:1.25,tp:0.01,ftp:0.018},
+  crv:{name:"CRV网格",symbol:"CRV-USDT-SWAP",lev:3,pos:5,layers:6,step:0.003,mult:1.25,tp:0.0065,ftp:0.013}
+};
+function applyTemplate(){
+  var t=document.getElementById("cs-template").value;if(!t)return;
+  var d=STRAT_TEMPLATES[t];if(!d)return;
+  document.getElementById("cs-name").value=d.name;
+  document.getElementById("cs-symbol").value=d.symbol;
+  document.getElementById("cs-lev").value=d.lev;
+  document.getElementById("cs-pos").value=d.pos;
+  document.getElementById("cs-layers").value=d.layers;
+  document.getElementById("cs-step").value=d.step;
+  document.getElementById("cs-mult").value=d.mult;
+  document.getElementById("cs-tp").value=d.tp;
+  document.getElementById("cs-ftp").value=d.ftp;
+  toast("已加载 "+t.toUpperCase()+" 模板",true)
+}
+function toggleAdv(){
+  var e=document.getElementById("cs-adv-fields");
+  e.style.display=e.style.display==="none"?"block":"none"
+}
+function createStrategy(){
+  var name=document.getElementById("cs-name").value||"My Strategy";
+  var sym=document.getElementById("cs-symbol").value;
+  var lev=parseInt(document.getElementById("cs-lev").value)||3;
+  var pos=parseFloat(document.getElementById("cs-pos").value)||5;
+  var layers=parseInt(document.getElementById("cs-layers").value)||6;
+  var step=parseFloat(document.getElementById("cs-step").value)||0.003;
+  var mult=parseFloat(document.getElementById("cs-mult").value)||1.25;
+  var tp=parseFloat(document.getElementById("cs-tp").value)||0.0065;
+  var ftp=parseFloat(document.getElementById("cs-ftp").value)||0.013;
+  api("/user/strategies",{method:"POST",body:JSON.stringify({name:name,symbol:sym,api_key_id:1,
+    leverage:lev,base_position_usdt:pos,max_add_layers:layers,
+    add_step:step,add_multiplier:mult,first_tp_ratio:tp,final_tp_ratio:ftp})})
+    .then(function(r){
+      if(r&&r.code===0){toast("策略已创建",true);document.getElementById("create-section").style.display="none";loadStrategies()}
+      else{toast(r?r.msg:"创建失败",false)}
+    })
+}
+
+function startStrategy(id){
+  api("/user/strategies/"+id+"/start",{method:"POST"}).then(function(r){
+    toast(r&&r.code===0?"策略已启动: "+r.msg:"启动失败: "+(r?r.msg:""),r&&r.code===0);
+    loadStrategies()
+  })
+}
+function stopStrategy(id){
+  api("/user/strategies/"+id+"/stop",{method:"POST"}).then(function(r){
+    toast(r&&r.code===0?"策略已停止":"停止失败: "+(r?r.msg:""),r&&r.code===0);
+    loadStrategies()
+  })
+}
+function refreshStrategies(){
+  var btn=document.querySelector('.btn-sm.btn-outline');
+  loadStrategies()
+}
+
+
+function loadLogs(){
+  var ec=document.getElementById("log-container");
+  if(!ec){loadMonitor();return}
+  if(ec.style.display!=="none"){ec.style.display="none";return}
+  ec.style.display="block";ec.innerHTML="加载中...";
+  api("/logs?lines=30").then(function(r){
+    if(!r||!r.lines){ec.innerHTML="<span style='color:var(--red)'>加载失败</span>";return}
+    ec.innerHTML=r.lines.map(function(l){return escHtml(l)}).join("\n")
+  })
+}
+function escHtml(s){return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}
+
+</script>
+</body>
+</html>

@@ -1,0 +1,42 @@
+﻿"""Web面板认证"""
+from config_manager import load_web_config, save_web_config, hash_password, verify_password, generate_token
+
+def login(username, password):
+    cfg = load_web_config()
+    stored_user = cfg.get("auth", {}).get("username", "admin")
+    stored_hash = cfg.get("auth", {}).get("password_hash", "")
+    if username != stored_user:
+        return None
+    if not stored_hash:
+        # 首次登录自动设置密码
+        cfg["auth"]["password_hash"] = hash_password(password)
+        token = generate_token()
+        cfg["auth"]["session_token"] = token
+        save_web_config(cfg)
+        return token
+    if verify_password(password, stored_hash):
+        token = generate_token()
+        cfg["auth"]["session_token"] = token
+        save_web_config(cfg)
+        return token
+    return None
+
+def check_token(token):
+    cfg = load_web_config()
+    return cfg.get("auth", {}).get("session_token") == token
+
+def change_password(old_pw, new_pw):
+    cfg = load_web_config()
+    stored_hash = cfg.get("auth", {}).get("password_hash", "")
+    if stored_hash and not verify_password(old_pw, stored_hash):
+        return False
+    cfg["auth"]["password_hash"] = hash_password(new_pw)
+    save_web_config(cfg)
+    return True
+
+def setup_default_password(password):
+    cfg = load_web_config()
+    cfg["auth"]["password_hash"] = hash_password(password)
+    cfg["auth"]["session_token"] = generate_token()
+    save_web_config(cfg)
+    return cfg["auth"]["session_token"]
